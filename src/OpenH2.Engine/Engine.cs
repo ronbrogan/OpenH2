@@ -7,7 +7,9 @@ using OpenH2.Core.Audio.Abstractions;
 using OpenH2.Core.Configuration;
 using OpenH2.Core.Extensions;
 using OpenH2.Core.Factories;
+using OpenH2.Core.Maps;
 using OpenH2.Core.Maps.Vista;
+using OpenH2.Core.Maps.Xbox;
 using OpenH2.Core.Metrics;
 using OpenH2.Engine.Components;
 using OpenH2.Engine.Entities;
@@ -24,13 +26,13 @@ namespace OpenH2.Engine
     public class Engine : IDisposable
     {
         IDisposable? graphicsHostDisposable = null;
-        IGraphicsHost graphicsHost;
-        IAudioHost audioHost;
-        IGameLoopSource gameLoop;
-        Func<IInputContext> gameInputGetter;
+        IGraphicsHost graphicsHost = null!;
+        IAudioHost audioHost = null!;
+        IGameLoopSource gameLoop = null!;
+        Func<IInputContext> gameInputGetter = null!;
 
-        private World world;
-        private FlatFileMetricSink sink;
+        private World world = null!;
+        private FlatFileMetricSink sink = null!;
 
         public Engine()
         {
@@ -44,6 +46,11 @@ namespace OpenH2.Engine
 
             audioHost = OpenALHost.Open(EngineGlobals.Forward, EngineGlobals.Up);
         }
+
+        // Environment variable names for ancillary map paths
+        private const string EnvSharedMapPath = "openh2_shared_map";
+        private const string EnvMainMenuMapPath = "openh2_mainmenu_map";
+        private const string EnvSPSharedMapPath = "openh2_sp_shared_map";
 
         public void Start(EngineStartParameters parameters)
         {
@@ -61,7 +68,15 @@ namespace OpenH2.Engine
 
             var matFactory = new MaterialFactory(configPath);
 
-            var factory = new MapFactory(Path.GetDirectoryName(mapPath));
+            // Build ancillary map config from environment variables
+            var ancillaryConfig = new AncillaryMapConfig
+            {
+                SharedMapPath = Environment.GetEnvironmentVariable(EnvSharedMapPath),
+                MainMenuMapPath = Environment.GetEnvironmentVariable(EnvMainMenuMapPath),
+                SinglePlayerSharedMapPath = Environment.GetEnvironmentVariable(EnvSPSharedMapPath)
+            };
+
+            var factory = new MapFactory(Path.GetDirectoryName(mapPath), ancillaryConfig);
 
             var mapFilename = Path.GetFileName(mapPath);
 
@@ -89,14 +104,28 @@ namespace OpenH2.Engine
 
             var imap = factory.Load(mapFilename);
 
-            if(imap is not H2vMap map)
+            // Support both Vista and Xbox maps
+            IH2PlayableMap playableMap;
+
+            switch (imap)
             {
-                throw new Exception("Engine only supports Halo 2 Vista maps currently");
+                case H2vMap vistaMap:
+                    vistaMap.UseMaterialFactory(materialFactory);
+                    playableMap = vistaMap;
+                    break;
+
+                case H2xMap xboxMap:
+                    xboxMap.UseMaterialFactory(materialFactory);
+                    playableMap = xboxMap;
+                    Console.WriteLine("Loading Xbox original map");
+                    break;
+
+                default:
+                    throw new Exception($"Unsupported map type: {imap.GetType().Name}");
             }
 
-            map.UseMaterialFactory(materialFactory);
-
-            var scene = new Scene(map, new EntityCreator(map));
+            var scenario = playableMap.Scenario;
+            var scene = new Scene(playableMap, new EntityCreator(playableMap));
             scene.Load();
 
             watch.Stop();
@@ -104,23 +133,29 @@ namespace OpenH2.Engine
 
             var player = new Player(true);
             player.FriendlyName = "player_0";
-            player.Transform.Position = map.Scenario.PlayerSpawnMarkers[0].Position + new Vector3(0, 0, 0.3f);
-            player.Transform.Orientation = Quaternion.CreateFromAxisAngle(EngineGlobals.Up, map.Scenario.PlayerSpawnMarkers[0].Heading);
+            player.Transform.Position = scenario.PlayerSpawnMarkers[0].Position + new Vector3(0, 0, 0.3f);
+            player.Transform.Orientation = Quaternion.CreateFromAxisAngle(EngineGlobals.Up, scenario.PlayerSpawnMarkers[0].Heading);
             player.Transform.UpdateDerivedData();
-            
+
             scene.AddEntity(player);
 
 
-            foreach (var squad in map.Scenario.AiSquadDefinitions)
+            foreach (var squad in scenario.AiSquadDefinitions)
             {
                 foreach (var start in squad.StartingLocations)
                 {
-                    var entity = ActorFactory.SpawnPointFromStartingLocation(map, start);
+                    var entity = ActorFactory.SpawnPointFromStartingLocation(playableMap, start);
 
                     if(entity != null)
                         scene.AddEntity(entity);
                 }
             }
+
+            // Process all queued entities before loading the scene
+            // This ensures player and other entities are in Scene.Entities
+            // before systems initialize and before the first render
+            // (VulkanHost skips the first Update to avoid physics issues with large delta time)
+            scene.ProcessUpdates();
 
             world.LoadScene(scene);
 
@@ -166,7 +201,7 @@ namespace OpenH2.Engine
 
         public void Dispose()
         {
-            this.sink.Stop();
+            this.sink?.Stop();
             this.graphicsHostDisposable?.Dispose();
         }
 

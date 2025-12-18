@@ -26,29 +26,29 @@ namespace OpenH2.Engine.Systems.Physics
 {
     public class PhysxPhysicsSystem : WorldSystem
     {
-        private PxFoundation physxFoundation;
-        private PxPhysics physxPhysics;
-        private PxScene physxScene;
+        private PxFoundation physxFoundation = null!;
+        private PxPhysics physxPhysics = null!;
+        private PxScene physxScene = null!;
         private PxTolerancesScale physxScale;
-        private ControllerManager controllerManager;
-        private Cooking cooker;
-        private Pvd pvd;
+        private ControllerManager controllerManager = null!;
+        private Cooking cooker = null!;
+        private Pvd? pvd;
 
-        private Material defaultMat;
-        private Material characterControlMat;
-        private Material frictionlessMat;
-        private MaterialListComponent materialList;
-        private Material[] globalMaterials;
+        private Material defaultMat = null!;
+        private Material characterControlMat = null!;
+        private Material frictionlessMat = null!;
+        private MaterialListComponent? materialList;
+        private Material[] globalMaterials = Array.Empty<Material>();
         private Dictionary<int, Material> adhocMaterials = new Dictionary<int, Material>();
 
         private Dictionary<MoverComponent, Controller> ControllerMap = new Dictionary<MoverComponent, Controller>();
         private PhysicsForceQueue queuedForces = new PhysicsForceQueue();
-        private IContactCreateProvider contactProvider;
+        private IContactCreateProvider contactProvider = null!;
 
-        private InputStore input;
+        private InputStore input = null!;
         public bool StepMode = false;
         public bool ShouldStep = false;
-        private SimulationCallback simCallback;
+        private SimulationCallback simCallback = null!;
 
         public PhysxPhysicsSystem(World world) : base(world)
         {
@@ -145,6 +145,7 @@ namespace OpenH2.Engine.Systems.Physics
 
             // Cook terrain and static geom meshes
             var terrains = world.Components<StaticTerrainComponent>();
+            if (terrains == null) return;
 
             foreach (var terrain in terrains)
             {
@@ -152,24 +153,28 @@ namespace OpenH2.Engine.Systems.Physics
             }
 
             var sceneries = world.Components<StaticGeometryComponent>();
+            if (sceneries != null)
             foreach (var scenery in sceneries)
             {
                 AddStaticGeom(scenery);
             }
 
             var rigidBodies = world.Components<RigidBodyComponent>();
+            if (rigidBodies != null)
             foreach (var body in rigidBodies)
             {
                 AddRigidBodyComponent(body);
             }
 
             var movers = world.Components<MoverComponent>();
+            if (movers != null)
             foreach (var mover in movers)
             {
                 AddCharacterController(mover);
             }
 
             var triggers = world.Components<TriggerGeometryComponent>();
+            if (triggers != null)
             foreach (var trigger in triggers)
             {
                 AddTrigger(trigger);
@@ -444,6 +449,7 @@ namespace OpenH2.Engine.Systems.Physics
             Geometry volume = component.Shape switch
             {
                 TriggerGeometryShape.Cuboid => new BoxGeometry(halfSize),
+                _ => new BoxGeometry(halfSize)
             };
 
             var shape = RigidActorExt.CreateExclusiveShape(body, volume, defaultMat, ShapeFlag.TriggerShape);

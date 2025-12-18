@@ -11,11 +11,22 @@
     <PackageReference Include="Avalonia.Diagnostics" Version="0.10.13" />
     <PackageReference Include="Microsoft.CodeAnalysis.Common" Version="4.1.0" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.1.0" />
+    <PackageReference Include="OpenBlam.Core" Version="1.1.0" />
     <PackageReference Include="PropertyChanged.Fody" Version="3.4.0" />
+    <PackageReference Include="System.Drawing.Common" Version="6.0.0" />
    </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OpenH2.Core\OpenH2.Core.csproj" />
+    <ProjectReference Include="..\OpenH2.Engine\OpenH2.Engine.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
   </ItemGroup>
 
-  
+  <!-- Copy Engine output to Launcher's engine subfolder -->
+  <Target Name="CopyEngineFiles" AfterTargets="Build">
+    <ItemGroup>
+      <EngineFiles Include="..\OpenH2.Engine\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(EngineFiles)" DestinationFolder="$(OutputPath)engine\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

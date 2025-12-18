@@ -2,6 +2,7 @@
 using OpenH2.Core.Tags.Layout;
 using OpenBlam.Serialization.Layout;
 using OpenH2.Core.Tags.Common;
+using System;
 using System.Numerics;
 
 namespace OpenH2.Core.Tags
@@ -10,7 +11,7 @@ namespace OpenH2.Core.Tags
     [TagLabel(TagName.bipd)]
     public class BipedTag : BaseTag
     {
-        public override string Name { get; set; }
+        public override string? Name { get; set; }
         public BipedTag(uint id) : base(id)
         {
         }
@@ -28,23 +29,23 @@ namespace OpenH2.Core.Tags
         public float AccelerationScale { get; set; }
 
         //[InternedString(52)]
-        public string DefaultModelVariant { get; set; }
+        public string DefaultModelVariant { get; set; } = string.Empty;
 
         [PrimitiveValue(56)]
         public TagRef<HaloModelTag> Model { get; set; }
 
 
         [ReferenceArray(92)]
-        public AiProperty[] AiProperties { get; set; }
+        public AiProperty[] AiProperties { get; set; } = Array.Empty<AiProperty>();
 
         [ReferenceArray(148)]
-        public Obj148[] obj148s { get; set; }
+        public Obj148[] obj148s { get; set; } = Array.Empty<Obj148>();
 
         [ReferenceArray(180)]
-        public Obj180[] obj180s { get; set; }
+        public Obj180[] obj180s { get; set; } = Array.Empty<Obj180>();
 
         [ReferenceArray(232)]
-        public Obj232[] obj232s { get; set; }
+        public Obj232[] obj232s { get; set; } = Array.Empty<Obj232>();
 
 
         [FixedLength(16)]

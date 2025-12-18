@@ -10,9 +10,9 @@ namespace OpenH2.Core.Maps
         private Dictionary<string, TagListEntry> children = new Dictionary<string, TagListEntry>();
         private TagListEntry root = new TagListEntry("root");
 
-        private TagListEntry lookupChild(string key)
+        private TagListEntry? lookupChild(string? key)
         {
-            if (key.IsSignificant() == false)
+            if (key == null || key.IsSignificant() == false)
                 return null;
 
             if (children.TryGetValue(key, out var child))
@@ -21,19 +21,19 @@ namespace OpenH2.Core.Maps
                 return null;
         }
 
-        public TagListEntry Add(string tag, string parent = null, string grandparent = null)
+        public TagListEntry? Add(string tag, string? parent = null, string? grandparent = null)
         {
             var gp = lookupChild(grandparent);
             var p = lookupChild(parent);
             var c = lookupChild(tag);
 
-            if(gp == null && grandparent.IsSignificant())
+            if(gp == null && grandparent != null && grandparent.IsSignificant())
             {
                 gp = new TagListEntry(grandparent);
                 children.Add(grandparent, gp);
             }
 
-            if (p == null && parent.IsSignificant())
+            if (p == null && parent != null && parent.IsSignificant())
             {
                 p = new TagListEntry(parent);
                 children.Add(parent, p);

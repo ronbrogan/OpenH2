@@ -2,7 +2,7 @@
 using OpenH2.Core.Configuration;
 using OpenH2.Core.Enums.Texture;
 using OpenH2.Core.Extensions;
-using OpenH2.Core.Maps.Vista;
+using OpenH2.Core.Maps;
 using OpenH2.Core.Tags;
 using OpenH2.Core.Tags.Common.Models;
 using OpenH2.Foundation;
@@ -16,8 +16,8 @@ namespace OpenH2.Core.Factories
 {
     public sealed class MaterialFactory : IDisposable, IMaterialFactory
     {
-        private FileWatcher configWatcher;
-        private MaterialMappingConfig mappingConfig;
+        private FileWatcher configWatcher = null!;
+        private MaterialMappingConfig mappingConfig = null!;
         private List<Action> callbacks = new List<Action>();
         private HashSet<uint> stemsWarned = new HashSet<uint>();
         private Dictionary<uint, Material<BitmapTag>> createdMaterials = new Dictionary<uint, Material<BitmapTag>>();
@@ -42,7 +42,7 @@ namespace OpenH2.Core.Factories
             callbacks.Add(callback);
         }
 
-        public Material<BitmapTag> CreateMaterial(H2vMap map, ModelMesh mesh)
+        public Material<BitmapTag> CreateMaterial(IH2Map map, ModelMesh mesh)
         {
             if (createdMaterials.TryGetValue(mesh.Shader.Id, out var mat))
             {
@@ -54,7 +54,7 @@ namespace OpenH2.Core.Factories
                 DiffuseColor = VectorExtensions.RandomColor()
             };
 
-            if (map.TryGetTag(mesh.Shader, out var shader) == false)
+            if (map.TryGetTag(mesh.Shader, out var shader) == false || shader == null)
             {
                 return mat;
             }
@@ -63,7 +63,7 @@ namespace OpenH2.Core.Factories
             var templateTag = map.GetTag(args.ShaderTemplate);
             var templateKey = templateTag.Name;
 
-            if (mappingConfig.Aliases.TryGetValue(templateKey, out var alias))
+            if (mappingConfig.Aliases.TryGetValue(templateKey, out var alias) && alias != null)
             {
                 templateKey = alias.Alias;
             }
@@ -86,7 +86,7 @@ namespace OpenH2.Core.Factories
         }
 
         private void PopulateFromMapping(
-            H2vMap map,
+            IH2Map map,
             Material<BitmapTag> mat,
             ShaderTag.ShaderTemplateArguments args,
             MaterialMapping mapping)
@@ -123,20 +123,20 @@ namespace OpenH2.Core.Factories
             mat.SpecularMap = args.GetBitmap(map, mapping.SpecularMapIndex);
         }
 
-        private static void PopulateFromHeuristic(H2vMap map, Material<BitmapTag> mat, ShaderTag shader)
+        private static void PopulateFromHeuristic(IH2Map map, Material<BitmapTag> mat, ShaderTag shader)
         {
             foreach (var info in shader.BitmapInfos)
             {
                 if (info.AlphaBitmap.IsInvalid == false && mat.AlphaMap == default)
                 {
-                    map.TryGetTag(info.AlphaBitmap, out var alpha);
-                    mat.AlphaMap = alpha;
+                    if (map.TryGetTag(info.AlphaBitmap, out var alpha))
+                        mat.AlphaMap = alpha;
                 }
 
                 if (info.DiffuseBitmap.IsInvalid == false && mat.DiffuseMap == default)
                 {
-                    map.TryGetTag(info.DiffuseBitmap, out var diff);
-                    mat.DiffuseMap = diff;
+                    if (map.TryGetTag(info.DiffuseBitmap, out var diff))
+                        mat.DiffuseMap = diff;
                 }
             }
 
@@ -147,7 +147,7 @@ namespace OpenH2.Core.Factories
             {
                 var bitmRef = bitmRefs[i];
 
-                if (map.TryGetTag(bitmRef.Bitmap, out var bitm) == false)
+                if (map.TryGetTag(bitmRef.Bitmap, out var bitm) == false || bitm == null)
                 {
                     continue;
                 }
@@ -216,7 +216,8 @@ namespace OpenH2.Core.Factories
                 PropertyNameCaseInsensitive = true
             };
 
-            this.mappingConfig = JsonSerializer.Deserialize<MaterialMappingConfig>(json, opts);
+            this.mappingConfig = JsonSerializer.Deserialize<MaterialMappingConfig>(json, opts)
+                ?? throw new InvalidOperationException("Failed to deserialize material mapping config");
 
             foreach (var cb in callbacks)
                 cb();

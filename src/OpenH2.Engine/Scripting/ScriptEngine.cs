@@ -39,7 +39,7 @@
             this.rng = new Random(42);
         }
 
-        public T GetReference<T>(string reference)
+        public T? GetReference<T>(string reference)
         {
             return default(T);
         }
@@ -345,7 +345,7 @@
         }
 
         /// <summary>returns an item in an object list.</summary>
-        public IGameObject list_get(GameObjectList object_list, int index)
+        public IGameObject? list_get(GameObjectList object_list, int index)
         {
             if(object_list.Objects.Length > index)
                 return object_list.Objects[index];
@@ -459,7 +459,7 @@
         }
 
         /// <summary>pauses execution of this script (or, optionally, another script) for the specified number of ticks.</summary>
-        public async Task sleep(short ticks, IScriptMethodReference script = null)
+        public async Task sleep(short ticks, IScriptMethodReference? script = null)
         {
             if (ticks <= 0) ticks = 1;
 
@@ -474,7 +474,7 @@
         }
 
         /// <summary>pauses execution of this script (or, optionally, another script) forever.</summary>
-        public void sleep_forever(IScriptMethodReference script = null)
+        public void sleep_forever(IScriptMethodReference? script = null)
         {
             if(script == null)
             {
@@ -530,7 +530,7 @@
         }
 
         /// <summary>returns the driver of a vehicle</summary>
-        public IGameObject vehicle_driver(IUnit unit)
+        public IGameObject? vehicle_driver(IUnit unit)
         {
             return unit.Driver;
         }

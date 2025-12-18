@@ -8,13 +8,13 @@ using OpenH2.Foundation;
 namespace OpenH2.Core.Maps.Vista
 {
     /// This class is the in-memory representation of a .map file
-    public class H2vMap : H2BaseMap<H2vMapHeader>
+    public class H2vMap : H2BaseMap<H2vMapHeader>, IH2PlayableMap
     {
         private IMaterialFactory materialFactory = NullMaterialFactory.Instance;
 
-        public ScenarioTag Scenario { get; private set; }
-        public SoundMappingTag LocalSounds { get; set; }
-        public GlobalsTag Globals { get; private set; }
+        public ScenarioTag Scenario { get; private set; } = null!;
+        public SoundMappingTag LocalSounds { get; set; } = null!;
+        public GlobalsTag Globals { get; private set; } = null!;
 
         public override void Load(byte selfIdentifier, MapStream mapStream)
         {
@@ -25,17 +25,17 @@ namespace OpenH2.Core.Maps.Vista
         {
             if (this.TryGetTag(this.IndexHeader.Scenario, out var scnr))
             {
-                this.Scenario = scnr;
+                this.Scenario = scnr!;
             }
 
             if (this.TryGetTag(this.Header.LocalSounds, out var ugh))
             {
-                this.LocalSounds = ugh;
+                this.LocalSounds = ugh!;
             }
 
             if (this.TryGetTag(this.IndexHeader.Globals, out var globals))
             {
-                this.Globals = globals;
+                this.Globals = globals!;
             }
         }
 

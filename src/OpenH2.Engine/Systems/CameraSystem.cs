@@ -28,6 +28,8 @@ namespace OpenH2.Engine.Systems
         public override void Update(double timestep)
         {
             var cameras = this.world.Components<CameraComponent>();
+            if (cameras == null)
+                return;
 
             foreach(var camera in cameras)
             {
@@ -138,10 +140,15 @@ namespace OpenH2.Engine.Systems
         private void UpdateProjectionMatrix(CameraComponent camera)
         {
             // TODO move these to camera component
-            var near1 = 0.1f;
-            var far1 = 8000.0f;
+            var near = 0.1f;
+            var far = 8000.0f;
 
-            camera.ProjectionMatrix = Matrix4x4.CreatePerspectiveFieldOfView(camera.FieldOfView, camera.AspectRatio, near1, far1);
+            // System.Numerics.Matrix4x4.CreatePerspectiveFieldOfView creates a right-handed
+            // perspective matrix that already maps depth to [0, 1], which is correct for Vulkan.
+            // No depth conversion needed.
+            var proj = Matrix4x4.CreatePerspectiveFieldOfView(camera.FieldOfView, camera.AspectRatio, near, far);
+
+            camera.ProjectionMatrix = proj;
         }
     }
 }

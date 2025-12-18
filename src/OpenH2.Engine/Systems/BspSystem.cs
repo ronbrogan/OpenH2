@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using OpenH2.Core.Architecture;
 using OpenH2.Engine.Stores;
@@ -9,9 +10,9 @@ namespace OpenH2.Engine.Systems
 {
     public class BspSystem : WorldSystem
     {
-        private InputStore inputStore;
+        private InputStore inputStore = null!;
 
-        private Dictionary<int, List<Entity>> bspEntities = new();
+        private Dictionary<int, List<Entity>> bspEntities = new Dictionary<int, List<Entity>>();
 
         private BitArray loadedBsps = new BitArray(0);
         private BitArray bspsToLoad = new BitArray(0);
@@ -62,7 +63,7 @@ namespace OpenH2.Engine.Systems
         public override void Initialize(Scene scene)
         {
             bspEntities.Clear();
-            this.inputStore = this.world.GetGlobalResource<InputStore>();
+            this.inputStore = this.world.GetGlobalResource<InputStore>()!;
 
             var terrains = scene.Scenario.Terrains;
 
@@ -127,6 +128,7 @@ namespace OpenH2.Engine.Systems
                 {
                     this.bspsToLoad[i] = false;
 
+                    Console.WriteLine($"[BspSystem] Loading BSP {i} with {bspEntities[i].Count} entities");
                     foreach (var e in bspEntities[i])
                         world.Scene.AddEntity(e);
 

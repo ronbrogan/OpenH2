@@ -1,6 +1,7 @@
 ﻿using OpenH2.Core.Maps;
 using OpenH2.Core.Tags.Layout;
 using OpenBlam.Serialization.Layout;
+using System;
 using System.Numerics;
 
 namespace OpenH2.Core.Tags
@@ -8,7 +9,7 @@ namespace OpenH2.Core.Tags
     [TagLabel(TagName.lens)]
     public class LensFlareTag : BaseTag
     {
-        public override string Name { get; set; }
+        public override string? Name { get; set; }
         public LensFlareTag(uint id) : base(id)
         {
         }
@@ -26,7 +27,7 @@ namespace OpenH2.Core.Tags
         public TagRef<BitmapTag> Bitmap { get; set; }
 
         [ReferenceArray(64)]
-        public ReflectionInfo[] Reflections { get; set; }
+        public ReflectionInfo[] Reflections { get; set; } = Array.Empty<ReflectionInfo>();
 
         [FixedLength(48)]
         public class ReflectionInfo

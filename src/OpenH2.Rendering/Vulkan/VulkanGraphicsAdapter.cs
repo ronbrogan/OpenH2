@@ -23,22 +23,22 @@ namespace OpenH2.Rendering.Vulkan
     {
         const int MaxFramesInFlight = 2;
 
-        private VulkanHost vulkanHost;
-        private VkInstance instance;
-        private VkDevice device;
-        private VulkanTextureBinder textureBinder;
-        private VkSwapchain swapchain;
+        private VulkanHost vulkanHost = null!;
+        private VkInstance instance = null!;
+        private VkDevice device = null!;
+        private VulkanTextureBinder textureBinder = null!;
+        private VkSwapchain swapchain = null!;
 
-        private Internals.MainRenderPass renderpass;
-        private ShadowMapPass shadowpass;
-        private PipelineStore pipelineStore;
+        private Internals.MainRenderPass renderpass = null!;
+        private ShadowMapPass shadowpass = null!;
+        private PipelineStore pipelineStore = null!;
 
         private Dictionary<(Shader, MeshElementType, Material<BitmapTag>), DescriptorSet> descriptorSets = new();
         private Dictionary<IMaterial<BitmapTag>, MaterialBindings> boundMaterials = new();
         private Dictionary<IMaterial<BitmapTag>, int[]> materialUniforms = new ();
-        private TextureSet textures;
+        private TextureSet textures = null!;
 
-        private object currentPass = null;
+        private object? currentPass = null;
 
         private bool recreateSwapchain = false;
 
@@ -48,17 +48,20 @@ namespace OpenH2.Rendering.Vulkan
 
 
         // TODO: need multiple of these to support multiple in-flight frames
-        private VkBuffer<GlobalUniform> globalBuffer;
+        private VkBuffer<GlobalUniform> globalBuffer = null!;
 
         private VkBuffer[] shaderUniformBuffers = new VkBuffer[(int)Shader.MAX_VALUE];
         private int[] shaderUniformBufferOffsets = new int[(int)Shader.MAX_VALUE];
 
         private int nextTransformIndex = 0;
-        private VkBuffer<TransformUniform> transformBuffer;
+        private VkBuffer<TransformUniform> transformBuffer = null!;
         private CommandBuffer renderCommands;
-        private Semaphore imageAvailableSemaphore;
-        private Semaphore renderFinishedSemaphore;
-        private Fence inFlightFence;
+        // Single fence for the single command buffer
+        private Fence renderFence;
+        // Semaphores per swapchain image for acquire/present
+        private Semaphore[] imageAvailableSemaphores = Array.Empty<Semaphore>();
+        private Semaphore[] renderFinishedSemaphores = Array.Empty<Semaphore>();
+        private int currentFrame = 0;
 
         public VulkanGraphicsAdapter(VulkanHost vulkanHost) : base(vulkanHost.vk, null)
         {
@@ -128,12 +131,21 @@ namespace OpenH2.Rendering.Vulkan
             // sync setup
             // =======================
 
-            var semInfo = new SemaphoreCreateInfo(StructureType.SemaphoreCreateInfo);
-            SUCCESS(vk.CreateSemaphore(device, &semInfo, null, out imageAvailableSemaphore));
-            SUCCESS(vk.CreateSemaphore(device, &semInfo, null, out renderFinishedSemaphore));
+            var swapchainImageCount = swapchain.Images.Length;
+            // One semaphore per swapchain image for acquire/present synchronization
+            imageAvailableSemaphores = new Semaphore[swapchainImageCount];
+            renderFinishedSemaphores = new Semaphore[swapchainImageCount];
 
+            var semInfo = new SemaphoreCreateInfo(StructureType.SemaphoreCreateInfo);
+            for (int i = 0; i < swapchainImageCount; i++)
+            {
+                SUCCESS(vk.CreateSemaphore(device, &semInfo, null, out imageAvailableSemaphores[i]));
+                SUCCESS(vk.CreateSemaphore(device, &semInfo, null, out renderFinishedSemaphores[i]));
+            }
+
+            // Single fence for the single command buffer - start signaled so first frame doesn't block
             var fenceInfo = new FenceCreateInfo(StructureType.FenceCreateInfo, flags: FenceCreateFlags.FenceCreateSignaledBit);
-            SUCCESS(vk.CreateFence(device, &fenceInfo, null, out inFlightFence));
+            SUCCESS(vk.CreateFence(device, &fenceInfo, null, out renderFence));
         }
 
         
@@ -156,21 +168,23 @@ namespace OpenH2.Rendering.Vulkan
             this.lastXformOffset = ulong.MaxValue;
             this.currentPass = null;
 
-            vk.WaitForFences(device, 1, in inFlightFence, true, ulong.MaxValue);
+            // Wait on the single fence - ensures command buffer from previous frame is complete
+            vk.WaitForFences(device, 1, in renderFence, true, ulong.MaxValue);
+            vk.ResetFences(device, 1, in renderFence);
 
-            var acquired = swapchain.AcquireNextImage(imageAvailableSemaphore, default, ref imageIndex);
+            // Acquire the next image using currentFrame semaphore
+            var imgAvailSem = imageAvailableSemaphores[currentFrame];
+            var acquired = swapchain.AcquireNextImage(imgAvailSem, default, ref imageIndex);
 
             if(acquired == Result.ErrorOutOfDateKhr)
             {
                 RecreateSwapchain();
                 return;
-            } 
+            }
             else if (acquired != Result.Success && acquired != Result.SuboptimalKhr)
             {
                 throw new Exception("Failed to acquire swapchain image");
             }
-
-            vk.ResetFences(device, 1, in inFlightFence);
 
             UpdateGlobals(imageIndex, matricies);
 
@@ -184,7 +198,7 @@ namespace OpenH2.Rendering.Vulkan
             SUCCESS(vk.BeginCommandBuffer(renderCommands, in bufBegin), "Unable to begin writing to command buffer");
         }
 
-        GeneralGraphicsPipeline currentPipeline = null;
+        GeneralGraphicsPipeline? currentPipeline = null;
         ulong currentDescriptorSet = ulong.MaxValue;
         int currentModel = -1;
         ulong lastXformOffset = ulong.MaxValue;
@@ -269,18 +283,24 @@ namespace OpenH2.Rendering.Vulkan
         {
             this.textures.EnsureUpdated();
 
-            // Only end the pass if we're in one
-            if (this.currentPass != null)
+            // Ensure render pass was started - this transitions the swapchain image to PRESENT_SRC_KHR
+            if (this.currentPass == null)
             {
-                vk.CmdEndRenderPass(renderCommands);
+                this.renderpass.Begin(renderCommands, imageIndex);
+                this.currentPass = this.renderpass;
             }
+
+            // End the render pass
+            vk.CmdEndRenderPass(renderCommands);
 
             SUCCESS(vk.EndCommandBuffer(renderCommands), "Failed to record command buffer");
 
-            var waitSems = stackalloc Semaphore[] { imageAvailableSemaphore };
+            // Use currentFrame semaphore for acquire wait, imageIndex semaphore for present signal
+            var waitSems = stackalloc Semaphore[] { imageAvailableSemaphores[currentFrame] };
             var waitStages = stackalloc PipelineStageFlags[] { PipelineStageFlags.PipelineStageColorAttachmentOutputBit };
 
-            var signalSems = stackalloc Semaphore[] { renderFinishedSemaphore };
+            // Signal semaphore indexed by imageIndex to avoid reuse while swapchain holds it
+            var signalSems = stackalloc Semaphore[] { renderFinishedSemaphores[imageIndex] };
 
             var buf = renderCommands;
             var submitInfo = new SubmitInfo
@@ -295,7 +315,7 @@ namespace OpenH2.Rendering.Vulkan
                 PSignalSemaphores = signalSems
             };
 
-            SUCCESS(vk.QueueSubmit(device.GraphicsQueue, 1, in submitInfo, inFlightFence));
+            SUCCESS(vk.QueueSubmit(device.GraphicsQueue, 1, in submitInfo, renderFence));
 
             var chains = stackalloc SwapchainKHR[] { swapchain };
             var imgIndex = imageIndex;
@@ -320,6 +340,9 @@ namespace OpenH2.Rendering.Vulkan
             {
                 throw new Exception("Failed to acquire swapchain image");
             }
+
+            // Cycle to next frame for acquire semaphore
+            currentFrame = (currentFrame + 1) % imageAvailableSemaphores.Length;
         }
 
         private void UpdateGlobals(uint imageIndex, GlobalUniform globals)
@@ -532,6 +555,9 @@ namespace OpenH2.Rendering.Vulkan
                 case Shader.Pointviz:
                 case Shader.TextureViewer:
                     break;
+                default:
+                    // Unknown shader type - no uniform binding
+                    break;
             }
 
             return bufferIndex;
@@ -563,9 +589,12 @@ namespace OpenH2.Rendering.Vulkan
             this.globalBuffer.Dispose();
             this.transformBuffer.Dispose();
 
-            vk.DestroySemaphore(device, imageAvailableSemaphore, null);
-            vk.DestroySemaphore(device, renderFinishedSemaphore, null);
-            vk.DestroyFence(device, inFlightFence, null);
+            for (int i = 0; i < imageAvailableSemaphores.Length; i++)
+            {
+                vk.DestroySemaphore(device, imageAvailableSemaphores[i], null);
+                vk.DestroySemaphore(device, renderFinishedSemaphores[i], null);
+            }
+            vk.DestroyFence(device, renderFence, null);
 
             this.shadowpass.Dispose();
             this.renderpass.Dispose();

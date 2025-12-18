@@ -13,9 +13,9 @@ namespace OpenH2.Foundation._3D
         {
             public Vector3 Point { get; set; }
             public int Index { get; set; }
-            public Face Face { get; set; }
-            public Vertex NextVertex { get; set; }
-            public Vertex PreviousVertex { get; set; }
+            public Face Face { get; set; } = null!;
+            public Vertex? NextVertex { get; set; }
+            public Vertex? PreviousVertex { get; set; }
         }
 
         private class HalfEdge
@@ -23,33 +23,33 @@ namespace OpenH2.Foundation._3D
             /// <summary>
             /// The vertex associated with the head of this half-edge.
             /// </summary>
-            public Vertex HeadVertex;
-            public Vertex TailVertex => PreviousEdge != null ? PreviousEdge.HeadVertex : null;
+            public Vertex HeadVertex = null!;
+            public Vertex? TailVertex => PreviousEdge != null ? PreviousEdge.HeadVertex : null;
 
             /// <summary>
             /// Triangular face associated with this half-edge.
             /// </summary>
-            public Face Face { get; set; }
+            public Face Face { get; set; } = null!;
 
             /// <summary>
             /// Returns the opposite triangular face associated with this half-edge.
             /// </summary>
-            public Face OppositeFace => OppositeEdge != null ? OppositeEdge.Face : null;
+            public Face? OppositeFace => OppositeEdge != null ? OppositeEdge.Face : null;
 
             /// <summary>
             /// Next half-edge in the triangle.
             /// </summary>
-            public HalfEdge NextEdge { get; set; }
+            public HalfEdge NextEdge { get; set; } = null!;
 
             /// <summary>
             /// Previous half-edge in the triangle.
             /// </summary>
-            public HalfEdge PreviousEdge { get; set; }
+            public HalfEdge PreviousEdge { get; set; } = null!;
 
             /// <summary>
             /// Half-edge associated with the opposite triangle adjacent to this edge.
             /// </summary>
-            public HalfEdge OppositeEdge { get; private set; }
+            public HalfEdge? OppositeEdge { get; private set; }
 
             /// <summary>
             /// Constructs a HalfEdge with head vertex <code>v</code> and
@@ -119,11 +119,11 @@ namespace OpenH2.Foundation._3D
             public Vector3 Normal { get; private set; }
             public int VertexCount { get; private set; }
             public Vector3 Centroid { get; private set; }
-            public HalfEdge HalfEdge { get; private set; }
+            public HalfEdge HalfEdge { get; private set; } = null!;
             public double Area { get; private set; }
-            public Face Next { get; set; }
+            public Face? Next { get; set; }
             public int Mark { get; set; } = VISIBLE;
-            public Vertex Outside { get; set; }
+            public Vertex? Outside { get; set; }
 
             public Face()
             {
@@ -152,7 +152,7 @@ namespace OpenH2.Foundation._3D
                     // make the normal more robust by removing
                     // components parallel to the longest edge
 
-                    HalfEdge hedgeMax = null;
+                    HalfEdge? hedgeMax = null;
                     double lenSqrMax = 0;
                     HalfEdge hedge = HalfEdge;
                     do
@@ -167,8 +167,8 @@ namespace OpenH2.Foundation._3D
                     }
                     while (hedge != HalfEdge);
 
-                    Vector3 p2 = hedgeMax.HeadVertex.Point;
-                    Vector3 p1 = hedgeMax.TailVertex.Point;
+                    Vector3 p2 = hedgeMax!.HeadVertex.Point;
+                    Vector3 p1 = hedgeMax.TailVertex!.Point;
                     double lenMax = Math.Sqrt(lenSqrMax);
                     float ux = (float)((p2.X - p1.X) / lenMax);
                     float uy = (float)((p2.Y - p1.Y) / lenMax);
@@ -312,7 +312,7 @@ namespace OpenH2.Foundation._3D
              * @param vh head point
              * @return the half-edge, or null if none is found.
              */
-            public HalfEdge FindEdge(Vertex vt, Vertex vh)
+            public HalfEdge? FindEdge(Vertex vt, Vertex vh)
             {
                 HalfEdge he = HalfEdge;
                 do
@@ -341,11 +341,11 @@ namespace OpenH2.Foundation._3D
 
             public string GetVertexString()
             {
-                string s = null;
+                string s = string.Empty;
                 HalfEdge he = HalfEdge;
                 do
                 {
-                    if (s == null)
+                    if (s == string.Empty)
                     {
                         s = "" + he.HeadVertex.Index;
                     }
@@ -371,14 +371,14 @@ namespace OpenH2.Foundation._3D
                 while (he != HalfEdge);
             }
 
-            private Face ConnectHalfEdges(HalfEdge hedgePrev, HalfEdge hedge)
+            private Face? ConnectHalfEdges(HalfEdge hedgePrev, HalfEdge hedge)
             {
-                Face discardedFace = null;
+                Face? discardedFace = null;
 
                 if (hedgePrev.OppositeFace == hedge.OppositeFace)
                 { // then there is a redundant edge that we can get rid off
 
-                    Face oppFace = hedge.OppositeFace;
+                    Face oppFace = hedge.OppositeFace!;
                     HalfEdge hedgeOpp;
 
                     if (hedgePrev == HalfEdge)
@@ -387,14 +387,14 @@ namespace OpenH2.Foundation._3D
                     }
                     if (oppFace.VertexCount == 3)
                     { // then we can get rid of the opposite face altogether
-                        hedgeOpp = hedge.OppositeEdge.PreviousEdge.OppositeEdge;
+                        hedgeOpp = hedge.OppositeEdge!.PreviousEdge.OppositeEdge!;
 
                         oppFace.Mark = DELETED;
                         discardedFace = oppFace;
                     }
                     else
                     {
-                        hedgeOpp = hedge.OppositeEdge.NextEdge;
+                        hedgeOpp = hedge.OppositeEdge!.NextEdge;
 
                         if (oppFace.HalfEdge == hedgeOpp.PreviousEdge)
                         {
@@ -433,7 +433,7 @@ namespace OpenH2.Foundation._3D
                 }
                 do
                 {
-                    HalfEdge hedgeOpp = hedge.OppositeEdge;
+                    HalfEdge? hedgeOpp = hedge.OppositeEdge;
                     if (hedgeOpp == null)
                     {
                         throw new Exception(
@@ -456,7 +456,7 @@ namespace OpenH2.Foundation._3D
                        "half edge " + hedge.getVertexString() +
                        " reflected by " + hedgeOpp.getVertexString());
                     }
-                    Face oppFace = hedgeOpp.Face;
+                    Face? oppFace = hedgeOpp.Face;
                     if (oppFace == null)
                     {
                         throw new Exception(
@@ -487,15 +487,15 @@ namespace OpenH2.Foundation._3D
 
             }
 
-            public int MergeAdjacentFace(HalfEdge hedgeAdj, Face[] discarded)
+            public int MergeAdjacentFace(HalfEdge hedgeAdj, Face?[] discarded)
             {
-                Face oppFace = hedgeAdj.OppositeFace;
+                Face oppFace = hedgeAdj.OppositeFace!;
                 int numDiscarded = 0;
 
                 discarded[numDiscarded++] = oppFace;
                 oppFace.Mark = DELETED;
 
-                HalfEdge hedgeOpp = hedgeAdj.OppositeEdge;
+                HalfEdge hedgeOpp = hedgeAdj.OppositeEdge!;
 
                 HalfEdge hedgeAdjPrev = hedgeAdj.PreviousEdge;
                 HalfEdge hedgeAdjNext = hedgeAdj.NextEdge;
@@ -527,7 +527,7 @@ namespace OpenH2.Foundation._3D
                 }
 
                 // handle the half edges at the head
-                Face discardedFace;
+                Face? discardedFace;
 
                 discardedFace = ConnectHalfEdges(hedgeOppPrev, hedgeAdjNext);
                 if (discardedFace != null)
@@ -559,18 +559,17 @@ namespace OpenH2.Foundation._3D
                 }
 
                 Vertex v0 = HalfEdge.HeadVertex;
-                Face prevFace = null;
 
                 hedge = HalfEdge.NextEdge;
-                HalfEdge oppPrev = hedge.OppositeEdge;
-                Face face0 = null;
+                HalfEdge oppPrev = hedge.OppositeEdge ?? throw new InvalidOperationException("OppositeEdge is null");
+                Face? face0 = null;
 
                 for (hedge = hedge.NextEdge; hedge != HalfEdge.PreviousEdge; hedge = hedge.NextEdge)
                 {
                     Face face =
                    CreateTriangle(v0, hedge.PreviousEdge.HeadVertex, hedge.HeadVertex, minArea);
                     face.HalfEdge.NextEdge.SetOpposite(oppPrev);
-                    face.HalfEdge.PreviousEdge.SetOpposite(hedge.OppositeEdge);
+                    face.HalfEdge.PreviousEdge.SetOpposite(hedge.OppositeEdge!);
                     oppPrev = face.HalfEdge;
                     newFaces.Add(face);
                     if (face0 == null)
@@ -590,7 +589,7 @@ namespace OpenH2.Foundation._3D
                 ComputeNormalAndCentroid(minArea);
                 CheckConsistency();
 
-                for (Face face = face0; face != null; face = face.Next)
+                for (Face? face = face0; face != null; face = face.Next)
                 {
                     face.CheckConsistency();
                 }
@@ -619,9 +618,9 @@ namespace OpenH2.Foundation._3D
         private static ArrayPool<Vertex> pointPool = ArrayPool<Vertex>.Create();
         private static ArrayPool<int> indexPool = ArrayPool<int>.Create();
 
-        private Vertex[] pointBuffer;
-        private int[] vertexPointIndices;
-        private Face[] discardedFaces = new Face[3];
+        private Vertex[] pointBuffer = Array.Empty<Vertex>();
+        private int[] vertexPointIndices = Array.Empty<int>();
+        private Face?[] discardedFaces = new Face?[3];
         
 
         /// <summary>
@@ -713,7 +712,7 @@ namespace OpenH2.Foundation._3D
                 }
             }
 
-            for (Face face = newFaces.First(); face != null; face = face.Next)
+            for (Face? face = newFaces.First(); face != null; face = face.Next)
             {
                 faces.Add(face);
             }
@@ -951,7 +950,7 @@ namespace OpenH2.Foundation._3D
                 }
 
                 maxDist = Tolerance;
-                Face maxFace = null;
+                Face? maxFace = null;
 
                 for (int k = 0; k < 4; k++)
                 {
@@ -1059,14 +1058,14 @@ namespace OpenH2.Foundation._3D
 
         private void ResolveUnclaimedPoints(FaceList newFaces)
         {
-            Vertex vtxNext = unclaimed.First();
-            for (Vertex vtx = vtxNext; vtx != null; vtx = vtxNext)
+            Vertex? vtxNext = unclaimed.First();
+            for (Vertex? vtx = vtxNext; vtx != null; vtx = vtxNext)
             {
                 vtxNext = vtx.NextVertex;
 
                 double maxDist = Tolerance;
-                Face maxFace = null;
-                for (Face newFace = newFaces.First(); newFace != null;
+                Face? maxFace = null;
+                for (Face? newFace = newFaces.First(); newFace != null;
                      newFace = newFace.Next)
                 {
                     if (newFace.Mark == Face.VISIBLE)
@@ -1090,9 +1089,9 @@ namespace OpenH2.Foundation._3D
             }
         }
 
-        private void DeleteFacePoints(Face face, Face absorbingFace)
+        private void DeleteFacePoints(Face face, Face? absorbingFace)
         {
-            Vertex faceVtxs = RemoveAllPointsFromFace(face);
+            Vertex? faceVtxs = RemoveAllPointsFromFace(face);
             if (faceVtxs != null)
             {
                 if (absorbingFace == null)
@@ -1101,8 +1100,8 @@ namespace OpenH2.Foundation._3D
                 }
                 else
                 {
-                    Vertex vtxNext = faceVtxs;
-                    for (Vertex vtx = vtxNext; vtx != null; vtx = vtxNext)
+                    Vertex? vtxNext = faceVtxs;
+                    for (Vertex? vtx = vtxNext; vtx != null; vtx = vtxNext)
                     {
                         vtxNext = vtx.NextVertex;
                         double dist = absorbingFace.DistanceToPlane(vtx.Point);
@@ -1151,11 +1150,11 @@ namespace OpenH2.Foundation._3D
             claimed.Delete(vtx);
         }
 
-        private Vertex RemoveAllPointsFromFace(Face face)
+        private Vertex? RemoveAllPointsFromFace(Face face)
         {
             if (face.Outside != null)
             {
-                Vertex end = face.Outside;
+                Vertex? end = face.Outside;
                 while (end.NextVertex != null && end.NextVertex.Face == face)
                 {
                     end = end.NextVertex;
@@ -1172,7 +1171,7 @@ namespace OpenH2.Foundation._3D
             }
         }
 
-        private Vertex NextPointToAdd()
+        private Vertex? NextPointToAdd()
         {
             if (claimed.isEmpty())
             {
@@ -1180,10 +1179,10 @@ namespace OpenH2.Foundation._3D
             }
             else
             {
-                Face eyeFace = claimed.First().Face;
-                Vertex eyeVtx = null;
+                Face eyeFace = claimed.First()!.Face;
+                Vertex? eyeVtx = null;
                 double maxDist = 0;
-                for (Vertex vtx = eyeFace.Outside;
+                for (Vertex? vtx = eyeFace.Outside;
                      vtx != null && vtx.Face == eyeFace;
                      vtx = vtx.NextVertex)
                 {
@@ -1198,12 +1197,12 @@ namespace OpenH2.Foundation._3D
             }
         }
 
-        private HalfEdge FindHalfEdge(Vertex tail, Vertex head)
+        private HalfEdge? FindHalfEdge(Vertex tail, Vertex head)
         {
             // brute force ... OK, since setHull is not used much
             foreach (var face in faces)
             {
-                HalfEdge he = face.FindEdge(tail, head);
+                HalfEdge? he = face.FindEdge(tail, head);
                 if (he != null)
                 {
                     return he;
@@ -1218,7 +1217,7 @@ namespace OpenH2.Foundation._3D
 
         private double OppFaceDistance(HalfEdge he)
         {
-            return he.Face.DistanceToPlane(he.OppositeEdge.Face.Centroid);
+            return he.Face.DistanceToPlane(he.OppositeEdge!.Face.Centroid);
         }
 
         private bool DoAdjacentMerge(Face face, int mergeType)
@@ -1228,10 +1227,10 @@ namespace OpenH2.Foundation._3D
             bool convex = true;
             do
             {
-                Face oppFace = hedge.OppositeFace;
+                Face oppFace = hedge.OppositeFace!;
                 bool merge = false;
                 var hedgeDistance = OppFaceDistance(hedge);
-                var oppositeHedgeDistance = OppFaceDistance(hedge.OppositeEdge);
+                var oppositeHedgeDistance = OppFaceDistance(hedge.OppositeEdge!);
 
                 if (mergeType == NONCONVEX)
                 {
@@ -1277,7 +1276,7 @@ namespace OpenH2.Foundation._3D
                     int numd = face.MergeAdjacentFace(hedge, discardedFaces);
                     for (int i = 0; i < numd; i++)
                     {
-                        DeleteFacePoints(discardedFaces[i], face);
+                        DeleteFacePoints(discardedFaces[i]!, face);
                     }
 
                     return true;
@@ -1294,7 +1293,7 @@ namespace OpenH2.Foundation._3D
             return false;
         }
 
-        private void CalculateHorizon(Vector3 eyePnt, HalfEdge edge0, Face face)
+        private void CalculateHorizon(Vector3 eyePnt, HalfEdge? edge0, Face face)
         {
             DeleteFacePoints(face, null);
             face.Mark = Face.DELETED;
@@ -1312,7 +1311,7 @@ namespace OpenH2.Foundation._3D
 
             do
             {
-                Face oppFace = edge.OppositeFace;
+                Face oppFace = edge.OppositeFace!;
                 if (oppFace.Mark == Face.VISIBLE)
                 {
                     if (oppFace.DistanceToPlane(eyePnt) > Tolerance)
@@ -1331,8 +1330,8 @@ namespace OpenH2.Foundation._3D
 
         private HalfEdge AddAdjoiningFace(Vertex eyeVtx, HalfEdge he)
         {
-            var face = Face.CreateTriangle(eyeVtx, he.TailVertex, he.HeadVertex);
-            face.GetEdge(-1).SetOpposite(he.OppositeEdge);
+            var face = Face.CreateTriangle(eyeVtx, he.TailVertex!, he.HeadVertex);
+            face.GetEdge(-1).SetOpposite(he.OppositeEdge!);
 
             faces.Add(face);
             return face.GetEdge(0);
@@ -1342,8 +1341,8 @@ namespace OpenH2.Foundation._3D
         {
             this.newFaces.Clear();
 
-            HalfEdge hedgeSidePrev = null;
-            HalfEdge hedgeSideBegin = null;
+            HalfEdge? hedgeSidePrev = null;
+            HalfEdge? hedgeSideBegin = null;
 
             foreach (var horizonHe in horizon)
             {
@@ -1361,7 +1360,7 @@ namespace OpenH2.Foundation._3D
                 this.newFaces.Add(hedgeSide.Face);
                 hedgeSidePrev = hedgeSide;
             }
-            hedgeSideBegin.NextEdge.SetOpposite(hedgeSidePrev);
+            hedgeSideBegin!.NextEdge.SetOpposite(hedgeSidePrev!);
         }
 
         private void AddPointToHull(Vertex eyeVtx)
@@ -1376,18 +1375,18 @@ namespace OpenH2.Foundation._3D
             // first merge pass ... merge faces which are non-convex
             // as determined by the larger face
 
-            for (Face face = newFaces.First(); face != null; face = face.Next)
+            for (Face? face = newFaces.First(); face != null; face = face.Next)
             {
                 if (face.Mark == Face.VISIBLE)
                 {
                     while (DoAdjacentMerge(face, NONCONVEX_WRT_LARGER_FACE))
-                    { 
+                    {
                     }
                 }
             }
             // second merge pass ... merge faces which are non-convex
-            // wrt either face      
-            for (Face face = newFaces.First(); face != null; face = face.Next)
+            // wrt either face
+            for (Face? face = newFaces.First(); face != null; face = face.Next)
             {
                 if (face.Mark == Face.NON_CONVEX)
                 {
@@ -1404,7 +1403,7 @@ namespace OpenH2.Foundation._3D
 
         protected void BuildHull()
         {
-            Vertex eyeVtx;
+            Vertex? eyeVtx;
 
             ComputeMaxAndMin();
             CreateInitialSimplex();
@@ -1464,7 +1463,7 @@ namespace OpenH2.Foundation._3D
             }
         }
 
-        private bool CheckFaceConvexity(Face face, double tol, StringBuilder ps)
+        private bool CheckFaceConvexity(Face face, double tol, StringBuilder? ps)
         {
             double dist;
             HalfEdge he = face.HalfEdge;
@@ -1482,13 +1481,13 @@ namespace OpenH2.Foundation._3D
                     }
                     return false;
                 }
-                dist = OppFaceDistance(he.OppositeEdge);
+                dist = OppFaceDistance(he.OppositeEdge!);
                 if (dist > tol)
                 {
                     if (ps != null)
                     {
                         ps.AppendLine("Opposite edge " +
-                                    he.OppositeEdge.getVertexString() +
+                                    he.OppositeEdge!.getVertexString() +
                                     " non-convex by " + dist);
                     }
                     return false;
@@ -1508,7 +1507,7 @@ namespace OpenH2.Foundation._3D
             return true;
         }
 
-        protected bool CheckFaces(double tol, StringBuilder ps)
+        protected bool CheckFaces(double tol, StringBuilder? ps)
         {
             // check edge convexity
             bool convex = true;
@@ -1536,8 +1535,8 @@ namespace OpenH2.Foundation._3D
                     indexPool?.Return(this.vertexPointIndices);
                 }
 
-                this.pointBuffer = null;
-                this.vertexPointIndices = null;
+                this.pointBuffer = null!;
+                this.vertexPointIndices = null!;
                 disposedValue = true;
             }
         }
@@ -1551,8 +1550,8 @@ namespace OpenH2.Foundation._3D
 
         private class VertexList
         {
-            private Vertex head;
-            private Vertex tail;
+            private Vertex? head;
+            private Vertex? tail;
 
             /**
              * Clears this list.
@@ -1573,7 +1572,7 @@ namespace OpenH2.Foundation._3D
                 }
                 else
                 {
-                    tail.NextVertex = vtx;
+                    tail!.NextVertex = vtx;
                 }
                 vtx.PreviousVertex = tail;
                 vtx.NextVertex = null;
@@ -1591,7 +1590,7 @@ namespace OpenH2.Foundation._3D
                 }
                 else
                 {
-                    tail.NextVertex = vtx;
+                    tail!.NextVertex = vtx;
                 }
                 vtx.PreviousVertex = tail;
                 while (vtx.NextVertex != null)
@@ -1669,7 +1668,7 @@ namespace OpenH2.Foundation._3D
             /// Returns the first element in this list.
             /// </summary>
             /// <returns></returns>
-            public Vertex First()
+            public Vertex? First()
             {
                 return head;
             }
@@ -1686,8 +1685,8 @@ namespace OpenH2.Foundation._3D
 
         private class FaceList
         {
-            private Face head;
-            private Face tail;
+            private Face? head;
+            private Face? tail;
 
             /// <summary>
             /// Clears this list.
@@ -1709,13 +1708,13 @@ namespace OpenH2.Foundation._3D
                 }
                 else
                 {
-                    tail.Next = vtx;
+                    tail!.Next = vtx;
                 }
                 vtx.Next = null;
                 tail = vtx;
             }
 
-            public Face First()
+            public Face? First()
             {
                 return head;
             }

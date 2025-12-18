@@ -1,6 +1,7 @@
 ﻿using OpenH2.Core.Maps;
 using OpenH2.Core.Tags.Layout;
 using OpenBlam.Serialization.Layout;
+using System;
 using System.Numerics;
 
 namespace OpenH2.Core.Tags
@@ -8,7 +9,7 @@ namespace OpenH2.Core.Tags
     [TagLabel(TagName.sky)]
     public class SkyboxTag : BaseTag
     {
-        public override string Name { get; set; }
+        public override string? Name { get; set; }
 
         public SkyboxTag(uint id) : base(id)
         {
@@ -18,10 +19,10 @@ namespace OpenH2.Core.Tags
         public TagRef<RenderModelTag> Model { get; set; }
 
         [ReferenceArray(28)]
-        public Obj28[] Obj28s { get; set; }
+        public Obj28[] Obj28s { get; set; } = Array.Empty<Obj28>();
 
         [ReferenceArray(120)]
-        public Obj120[] Obj120s { get; set; }
+        public Obj120[] Obj120s { get; set; } = Array.Empty<Obj120>();
 
 
         [FixedLength(12)]
@@ -47,7 +48,7 @@ namespace OpenH2.Core.Tags
             public TagRef<LensFlareTag> LensFlare { get; set; }
 
             [ReferenceArray(44)]
-            public Obj120_44[] obj120_44s { get; set; }
+            public Obj120_44[] obj120_44s { get; set; } = Array.Empty<Obj120_44>();
         }
 
         [FixedLength(40)]

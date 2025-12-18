@@ -8,12 +8,12 @@ namespace OpenH2.Core.Tags
     [ArbitraryLength]
     public abstract class BaseTag
     {
-        public virtual string Name { get; set; }
+        public virtual string? Name { get; set; }
 
         public uint Id { get; private set; }
 
         public uint Offset { get; set; }
-        
+
         public uint Length { get; set; }
 
         public TagIndexEntry TagIndexEntry { get; set; }

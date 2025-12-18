@@ -1,6 +1,7 @@
 ﻿using OpenH2.Core.Maps;
 using OpenH2.Core.Tags.Layout;
 using OpenBlam.Serialization.Layout;
+using System;
 
 namespace OpenH2.Core.Tags
 {
@@ -13,7 +14,7 @@ namespace OpenH2.Core.Tags
 
 
         [ReferenceArray(0)]
-        public VehicleReference[] VehicleReferences { get; set; }
+        public VehicleReference[] VehicleReferences { get; set; } = Array.Empty<VehicleReference>();
 
         [FixedLength(20)]
         public class VehicleReference

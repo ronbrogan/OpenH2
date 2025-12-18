@@ -1,13 +1,14 @@
 ﻿using OpenH2.Core.Maps;
 using OpenH2.Core.Tags.Layout;
 using OpenBlam.Serialization.Layout;
+using System;
 
 namespace OpenH2.Core.Tags
 {
     [TagLabel(TagName.lsnd)]
     public class LoopingSoundTag : BaseTag
     {
-        public override string Name { get; set; }
+        public override string? Name { get; set; }
         public LoopingSoundTag(uint id) : base(id)
         {
         }
@@ -22,7 +23,7 @@ namespace OpenH2.Core.Tags
         public TagRef CdmgTag { get; set; }
 
         [ReferenceArray(36)]
-        public SoundReference[] SoundReferences { get; set; }
+        public SoundReference[] SoundReferences { get; set; } = Array.Empty<SoundReference>();
 
         [FixedLength(48)]
         public class SoundReference
@@ -44,7 +45,7 @@ namespace OpenH2.Core.Tags
 
             [PrimitiveArray(24, 4)]
             // Maybe indicating sound coverage of a circle? to simulate directional sound?
-            public float[] PiValues { get; set; }
+            public float[] PiValues { get; set; } = Array.Empty<float>();
         }
     }
 }
